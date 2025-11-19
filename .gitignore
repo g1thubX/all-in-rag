@@ -23,6 +23,7 @@ wheels/
 # Virtual Environment
 venv/
 ENV/
+.test_venv/
 
 # IDE
 .idea/
