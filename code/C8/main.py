@@ -20,9 +20,6 @@ from rag_modules import (
     GenerationIntegrationModule
 )
 
-# 加载环境变量
-load_dotenv()
-
 # 配置日志
 logging.basicConfig(
     level=logging.INFO,
@@ -31,7 +28,17 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 class RecipeRAGSystem:
-    """食谱RAG系统主类"""
+    """食谱RAG系统主类
+    
+    该系统集成了数据准备、索引构建、检索优化和生成集成等模块，
+    通过RAGConfig进行统一的配置管理。
+    
+    示例:
+        >>> system = RecipeRAGSystem()
+        >>> system.initialize_system()
+        >>> system.build_knowledge_base()
+        >>> system.ask_question("如何做番茄鸡蛋面？")
+    """
 
     def __init__(self, config: RAGConfig = None):
         """
@@ -39,20 +46,49 @@ class RecipeRAGSystem:
 
         Args:
             config: RAG系统配置，默认使用DEFAULT_CONFIG
+                   若为None，则自动从环境变量加载
+
+        Raises:
+            FileNotFoundError: 如果数据路径不存在
+            ValueError: 如果缺少必要的API密钥
         """
+        # 配置初始化 - 优先使用传入的config，否则使用DEFAULT_CONFIG
         self.config = config or DEFAULT_CONFIG
+        
+        # 验证配置
+        self._validate_config()
+        
+        # 模块初始化（延迟初始化）
         self.data_module = None
         self.index_module = None
         self.retrieval_module = None
         self.generation_module = None
-
+    
+    def _validate_config(self):
+        """验证系统配置的有效性
+        
+        Raises:
+            FileNotFoundError: 如果数据路径不存在
+            ValueError: 如果缺少必要的API密钥
+        """
         # 检查数据路径
         if not Path(self.config.data_path).exists():
-            raise FileNotFoundError(f"数据路径不存在: {self.config.data_path}")
+            raise FileNotFoundError(
+                f"数据路径不存在: {self.config.data_path}\n"
+                f"请检查 DATA_PATH 配置或确保数据文件夹已创建"
+            )
 
         # 检查API密钥
-        if not os.getenv("MOONSHOT_API_KEY"):
-            raise ValueError("请设置 MOONSHOT_API_KEY 环境变量")
+        try:
+            self.config.validate_api_keys()
+        except ValueError as e:
+            raise ValueError(
+                f"{str(e)}\n"
+                f"请设置 MOONSHOT_API_KEY 环境变量或在 .env 文件中配置"
+            ) from e
+        
+        # 打印配置信息（调试）
+        logger.info(f"系统配置已验证: {self.config}")
     
     def initialize_system(self):
         """初始化所有模块"""
